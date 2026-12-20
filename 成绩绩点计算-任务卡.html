@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>成绩绩点计算 · Vibe Coding 实践任务卡</title>
+<style>
+  :root{
+    --blue:#1E4FA8; --deep:#0E3F8C; --light:#E6EFF8; --mid:#3D7BD9;
+    --warn:#D9534F; --warn-bg:#FDEDEC; --ink:#1A2230; --sub:#4A5568; --mute:#8B97A8;
+    --bg:#F7F9FC; --card:#FFFFFF; --line:#D6DCE5; --ok:#1F6E4E; --ok-bg:#E9F3EE;
+    --shadow:0 1px 3px rgba(20,40,80,.06),0 8px 28px rgba(20,40,80,.05);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{font-family:'Segoe UI','PingFang SC','Microsoft YaHei',system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.7;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1000px;margin:0 auto;padding:0 24px}
+
+  /* ===== 封面 ===== */
+  .hero{background:var(--deep);color:#fff;padding:64px 0 52px;position:relative;overflow:hidden}
+  .hero::after{content:"";position:absolute;right:-120px;top:-120px;width:420px;height:420px;border:1px solid rgba(255,255,255,.10);border-radius:50%}
+  .hero::before{content:"";position:absolute;right:-40px;top:-40px;width:260px;height:260px;border:1px solid rgba(255,255,255,.10);border-radius:50%}
+  .hero .wrap{position:relative;z-index:1}
+  .kicker{font-size:13px;letter-spacing:.22em;color:#A8C4F0;text-transform:uppercase;margin-bottom:18px}
+  .hero h1{font-size:44px;font-weight:700;letter-spacing:-.02em;line-height:1.2}
+  .hero .lead{font-size:18px;color:#DCE8FA;margin-top:14px;max-width:720px}
+  .metagrid{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:rgba(255,255,255,.14);margin-top:38px;border-radius:10px;overflow:hidden}
+  .metagrid div{background:rgba(255,255,255,.05);padding:16px 18px}
+  .metagrid dt{font-size:12px;color:#A8C4F0;letter-spacing:.05em}
+  .metagrid dd{font-size:15px;font-weight:600;margin-top:4px;color:#fff}
+
+  /* ===== 粘性进度条 ===== */
+  .bar{position:sticky;top:0;z-index:50;background:#fff;border-bottom:1px solid var(--line);box-shadow:0 2px 12px rgba(20,40,80,.05)}
+  .bar .wrap{display:flex;align-items:center;gap:18px;height:58px}
+  .bar label{font-size:13px;color:var(--sub);white-space:nowrap;font-weight:600}
+  .track{flex:1;height:8px;background:var(--light);border-radius:99px;overflow:hidden}
+  .fill{height:100%;width:0;background:var(--blue);border-radius:99px;transition:width .35s ease}
+  .pct{font-size:14px;font-weight:700;color:var(--blue);min-width:44px;text-align:right}
+  .btn{border:1px solid var(--line);background:#fff;color:var(--sub);font-size:12px;padding:6px 12px;border-radius:7px;cursor:pointer;font-family:inherit}
+  .btn:hover{border-color:var(--mid);color:var(--blue)}
+
+  /* ===== 导航 ===== */
+  .nav{padding:26px 0 4px}
+  .nav .wrap{display:flex;flex-wrap:wrap;gap:8px}
+  .nav a{font-size:13px;text-decoration:none;color:var(--sub);background:#fff;border:1px solid var(--line);padding:6px 12px;border-radius:99px}
+  .nav a:hover{color:var(--blue);border-color:var(--mid)}
+
+  /* ===== 通用区块 ===== */
+  section{padding:34px 0}
+  .sec-head{display:flex;align-items:baseline;gap:14px;margin-bottom:20px}
+  .sec-num{font-size:13px;font-weight:700;color:var(--blue);letter-spacing:.1em}
+  .sec-head h2{font-size:26px;font-weight:700;letter-spacing:-.01em}
+  .leadin{color:var(--sub);font-size:15px;margin-bottom:22px}
+
+  /* 约定卡 */
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px 28px;box-shadow:var(--shadow)}
+  .panel + .panel{margin-top:16px}
+  .roles{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:22px}
+  .role{background:var(--light);border-radius:10px;padding:16px 18px}
+  .role b{display:block;color:var(--deep);font-size:16px;margin-bottom:4px}
+  .role span{font-size:14px;color:var(--sub)}
+  .laws{counter-reset:law;list-style:none;display:grid;gap:12px}
+  .laws li{position:relative;padding-left:44px;font-size:15px}
+  .laws li::before{counter-increment:law;content:counter(law);position:absolute;left:0;top:1px;width:28px;height:28px;background:var(--blue);color:#fff;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700}
+  .laws b{color:var(--ink)}
+
+  /* 风险条 */
+  .risk{margin-top:22px;background:var(--warn-bg);border-left:4px solid var(--warn);border-radius:0 10px 10px 0;padding:16px 20px}
+  .risk .t{font-weight:700;color:#A8322E;font-size:14px;margin-bottom:4px}
+  .risk p{font-size:14px;color:#7A3B37}
+
+  /* ===== 步骤卡 ===== */
+  .step{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);margin-bottom:22px;overflow:hidden}
+  .step-top{display:flex;align-items:center;gap:16px;padding:22px 28px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#fff,#FCFDFE)}
+  .step-badge{width:46px;height:46px;flex:0 0 46px;background:var(--blue);color:#fff;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:700}
+  .step-top h3{font-size:21px;font-weight:700}
+  .step-top .goal{font-size:14px;color:var(--sub);margin-top:2px}
+  .time{margin-left:auto;font-size:12px;font-weight:700;color:var(--blue);background:var(--light);padding:6px 12px;border-radius:99px;white-space:nowrap}
+  .step-body{padding:24px 28px}
+  .block + .block{margin-top:22px}
+  .block h4{font-size:13px;letter-spacing:.08em;color:var(--mute);text-transform:uppercase;margin-bottom:10px;font-weight:700}
+  .desc{font-size:15px;color:var(--ink)}
+
+  /* 提示词代码 */
+  .prompt{position:relative;background:#0E1B33;border-radius:12px;overflow:hidden}
+  .prompt .bar2{display:flex;align-items:center;justify-content:space-between;padding:9px 14px;background:rgba(255,255,255,.05)}
+  .prompt .bar2 span{font-size:12px;color:#8FA8D0;letter-spacing:.05em}
+  .copy{background:rgba(255,255,255,.12);border:0;color:#DCE8FA;font-size:12px;padding:5px 12px;border-radius:6px;cursor:pointer;font-family:inherit}
+  .copy:hover{background:rgba(255,255,255,.2)}
+  .copy.done{background:var(--ok);color:#fff}
+  pre{margin:0;padding:18px 20px;color:#E6EEFB;font-family:Consolas,'Courier New',monospace;font-size:13.5px;line-height:1.75;white-space:pre-wrap;word-break:break-word}
+
+  /* 基线清单 */
+  .base{list-style:none;display:grid;gap:9px}
+  .base li{display:flex;align-items:flex-start;gap:12px;font-size:15px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:11px 14px;cursor:pointer;transition:.15s}
+  .base li:hover{border-color:var(--mid)}
+  .base li input{margin-top:4px;width:17px;height:17px;accent-color:var(--blue);flex:0 0 auto;cursor:pointer}
+  .base li.done{background:var(--ok-bg);border-color:#BFE0CD;color:var(--ok)}
+  .base li.done span{text-decoration:line-through;text-decoration-color:rgba(31,110,78,.4)}
+  .base li.core{box-shadow:inset 3px 0 0 var(--blue)}
+
+  /* 点拨 / 兜底 */
+  .tip{background:var(--light);border-radius:10px;padding:14px 18px;font-size:14.5px;color:#234}
+  .tip b{color:var(--deep)}
+  .fix{background:#FFF8EC;border:1px solid #F3DFB8;border-radius:10px;padding:14px 18px;font-size:14px;color:#6B5426}
+  .fix b{color:#8A5B00}
+  .fix code{background:#F5E9CC;padding:1px 5px;border-radius:4px;font-family:Consolas,monospace;font-size:13px}
+
+  /* ===== 表格 ===== */
+  .tbl{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:14.5px}
+  .tbl th,.tbl td{padding:12px 16px;text-align:left;border-bottom:1px solid var(--line)}
+  .tbl th{background:var(--light);color:var(--deep);font-weight:700;font-size:13px}
+  .tbl tr:last-child td{border-bottom:0}
+  .tag{display:inline-block;font-size:12px;color:var(--blue);background:var(--light);padding:2px 9px;border-radius:99px}
+
+  .challenge{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .challenge div{background:#fff;border:1px dashed var(--mid);border-radius:12px;padding:18px;font-size:14px;color:var(--sub)}
+  .challenge b{display:block;color:var(--blue);font-size:15px;margin-bottom:6px}
+
+  .tips-list{list-style:none;display:grid;gap:14px}
+  .tips-list li{padding-left:18px;border-left:3px solid var(--blue);font-size:15px}
+  .tips-list b{color:var(--deep)}
+
+  footer{background:var(--deep);color:#B9CEF0;text-align:center;padding:30px 0 40px;font-size:13px;margin-top:40px}
+  footer b{color:#fff}
+
+  @media(max-width:760px){
+    .hero h1{font-size:32px}
+    .metagrid,.roles,.challenge{grid-template-columns:1fr 1fr}
+    .step-top,.step-body{padding-left:18px;padding-right:18px}
+    .step-top{flex-wrap:wrap}
+    .time{margin-left:0}
+  }
+  @media(max-width:520px){.metagrid,.roles,.challenge{grid-template-columns:1fr}}
+
+  @media print{
+    body{background:#fff;font-size:12px}
+    .bar,.nav,.copy,.btn{display:none!important}
+    .hero{padding:28px 0}
+    .hero h1{font-size:30px}
+    section{padding:14px 0;break-inside:avoid}
+    .step,.panel{box-shadow:none;break-inside:avoid;page-break-inside:avoid}
+    .step-body{padding:14px 18px}
+    pre{background:#F4F6FA!important;color:#1A2230!important;font-size:10.5px}
+    .base li.done span{text-decoration:none}
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="kicker">Vibe Coding · Practice Card</div>
+    <h1>成绩绩点计算</h1>
+    <p class="lead">用自然语言驱动 AI，从零做一个能存盘的成绩绩点计算器。你不需要会写代码——只要会说清楚需求、看懂结果、发现问题。</p>
+    <dl class="metagrid">
+      <div><dt>适用对象</dt><dd>大一 · 非计算机专业</dd></div>
+      <div><dt>建议课时</dt><dd>2 课时 / 80 分钟</dd></div>
+      <div><dt>工具</dt><dd>Python 3.x + AI 对话</dd></div>
+      <div><dt>最终交付</dt><dd>3 文件 + 1 规则表</dd></div>
+    </dl>
+  </div>
+</header>
+
+<div class="bar">
+  <div class="wrap">
+    <label>完成进度</label>
+    <div class="track"><div class="fill" id="fill"></div></div>
+    <span class="pct" id="pct">0%</span>
+    <button class="btn" id="reset">重置勾选</button>
+  </div>
+</div>
+
+<nav class="nav">
+  <div class="wrap">
+    <a href="#rules">协作约定</a>
+    <a href="#s0">步骤 0 准备</a>
+    <a href="#s1">步骤 1 起步</a>
+    <a href="#s2">步骤 2 成绩输入</a>
+    <a href="#s3">步骤 3 查询</a>
+    <a href="#s4">步骤 4 绩点计算</a>
+    <a href="#s5">步骤 5 删除容错</a>
+    <a href="#s6">步骤 6 交付</a>
+    <a href="#final">结课验收</a>
+  </div>
+</nav>
+
+<main class="wrap">
+
+  <!-- 协作约定 -->
+  <section id="rules">
+    <div class="sec-head"><span class="sec-num">00 / 约定</span><h2>先立规矩，再动手</h2></div>
+    <p class="leadin">Vibe Coding 与传统编程课的区别：你练的不是背语法，而是"把需求说清楚 → 看结果验货 → 出问题会反馈"。这个项目多一条硬规矩：<b>绩点规则只能来自规则表，不许 AI 自己编。</b></p>
+    <div class="panel">
+      <div class="roles">
+        <div class="role"><b>学生</b><span>提需求、粘代码、跑程序、按基线验收、反馈问题</span></div>
+        <div class="role"><b>AI</b><span>生成代码、用大白话解释、按反馈修改</span></div>
+        <div class="role"><b>教师</b><span>裁判基线、控制节奏、救火</span></div>
+      </div>
+      <ol class="laws">
+        <li><b>一次只做一件事。</b>提示词只描述当前这一步，禁止让 AI 一次写完整个项目。</li>
+        <li><b>每步必验收。</b>基线清单全勾上才进下一步；没勾上，不许往下走。</li>
+        <li><b>看不懂就追问。</b>让 AI"用大一学生能懂的话再说一遍"，不许假装看懂。</li>
+      </ol>
+      <div class="risk">
+        <div class="t">风险前置 · 必须知道</div>
+        <p>AI 会生成"看着对、跑起来错"的代码；更隐蔽的是<b>规则错误</b>——成绩怎么变成绩点，AI 若凭印象编，结果全错但屏幕上一片正常。兜底动作：<b>所有代码由 AI 生成，你只负责粘贴运行；每步先运行再验收；规则一律先读《绩点计算表.docx》再写进需求；卡住超过建议时间，执行该步兜底指令并向老师举手。</b></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 步骤 0 -->
+  <section id="s0">
+    <div class="step">
+      <div class="step-top">
+        <div class="step-badge">0</div>
+        <div><h3>准备 · 搭好舞台</h3><div class="goal">确认"能运行、能对话、规则表在手"</div></div>
+        <span class="time">建议 10 分钟</span>
+      </div>
+      <div class="step-body">
+        <div class="block"><h4>本步目标</h4><p class="desc">建立项目文件夹，设定 AI 为你的"编程教练"，并找齐规则表。这一步不写功能代码。</p></div>
+        <div class="block"><h4>发给 AI 的提示词（点右上角复制）</h4>
+          <div class="prompt"><div class="bar2"><span>PROMPT · 复制到 AI 对话框</span><button class="copy">复制</button></div>
+<pre>我是大一非计算机专业学生，完全零基础。从现在起你当我的编程教练：
+1）每次只给我一小段能直接运行的代码；
+2）用大白话解释每行在干什么；
+3）先别一次性写完整个项目，我要一步步来。
+我们的项目是"成绩绩点计算"，用 Python，数据存 CSV 文件。
+请告诉我第一步该做什么。</pre></div>
+        </div>
+        <div class="block"><h4>完成基线 · 全勾才过关</h4>
+          <ul class="base">
+            <li><input type="checkbox"><span>终端输入 <code>python --version</code> 显示版本号（Python 3.x）</span></li>
+            <li><input type="checkbox"><span>建好项目文件夹，内含 <code>main.py</code> 和《绩点计算表.docx》</span></li>
+            <li><input type="checkbox"><span>已打开 AI 对话窗口并发出上方提示词</span></li>
+            <li class="core"><input type="checkbox"><span><b>核心：</b>能亲手打开规则表，指出百分制 86 分对应哪个绩点（应为 3.7）</span></li>
+            <li><input type="checkbox"><span>能用大白话说出"文件夹=书桌、main.py=作业本、docx=规则手册、csv=成绩单"这个类比</span></li>
+          </ul>
+        </div>
+        <div class="block"><h4>知识点拨</h4><p class="tip"><b>为什么：</b>零基础最容易卡在"环境没装好"和"文件放哪"。先跑通一行、先固定空间感，再谈功能。规则表是本项目唯一的换算依据，必须在动手前就摆到桌面上。</p></div>
+        <div class="block"><div class="fix"><b>风险 + 兜底：</b>AI 若一上来甩一大坨代码 → 回复"太长了，拆成最小一步，先只做能打印一行字的部分"。装 Python 卡住超过 15 分钟 → 改用网页版 Python 继续，不纠结安装。</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 步骤 1 -->
+  <section id="s1">
+    <div class="step">
+      <div class="step-top">
+        <div class="step-badge">1</div>
+        <div><h3>跑通最小闭环</h3><div class="goal">让程序"开口说话"，看到菜单</div></div>
+        <span class="time">建议 10 分钟</span>
+      </div>
+      <div class="step-body">
+        <div class="block"><h4>本步目标</h4><p class="desc">运行程序，打印出五项菜单。功能先不做，输入选项只回显。</p></div>
+        <div class="block"><h4>发给 AI 的提示词</h4>
+          <div class="prompt"><div class="bar2"><span>PROMPT · 复制到 AI 对话框</span><button class="copy">复制</button></div>
+<pre>我建了 main.py 文件，请在 main.py 写一个 Python 程序：
+1）运行后在屏幕上打印：
+   === 成绩绩点计算 ===
+   1. 成绩输入   2. 成绩查询   3. 成绩删除  4. 绩点计算  5. 退出
+   请输入选项：
+2）暂时不用实现功能，输入选项后打印"你选了：X"即可；
+3）代码要短，加中文注释。</pre></div>
+        </div>
+        <div class="block"><h4>完成基线</h4>
+          <ul class="base">
+            <li><input type="checkbox"><span>运行 <code>python main.py</code> 不报错</span></li>
+            <li><input type="checkbox"><span>屏幕完整显示菜单五项</span></li>
+            <li><input type="checkbox"><span>输入 1~5，显示"你选了：数字"</span></li>
+            <li><input type="checkbox"><span>菜单文字与上面提示词逐字一致（顺序不许变，后面步骤按编号对接）</span></li>
+          </ul>
+        </div>
+        <div class="block"><h4>知识点拨</h4><p class="tip"><b>为什么：</b>程序本质是"输入 → 处理 → 输出"。菜单就是餐厅菜单，输入选项就是点单。菜单编号还是后续所有步骤的"接口"——第几号对应哪个功能，这一步定死后不能乱改。</p></div>
+        <div class="block"><div class="fix"><b>风险 + 兜底：</b>中文显示成乱码（Windows 常见）→ 让 AI"在文件开头加一行 <code># -*- coding: utf-8 -*-</code>"。输入后程序结束、只回显一次 → 属正常，循环留到步骤 6，不必此刻解决。</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 步骤 2 -->
+  <section id="s2">
+    <div class="step">
+      <div class="step-top">
+        <div class="step-badge">2</div>
+        <div><h3>成绩输入</h3><div class="goal">输入一条，数据落到 score.csv</div></div>
+        <span class="time">建议 15 分钟</span>
+      </div>
+      <div class="step-body">
+        <div class="block"><h4>本步目标</h4><p class="desc">这是"永久化"的第一次验证：关掉程序重开，成绩还在。学分现在就要录，步骤 4 加权要用。</p></div>
+        <div class="block"><h4>发给 AI 的提示词</h4>
+          <div class="prompt"><div class="bar2"><span>PROMPT · 复制到 AI 对话框</span><button class="copy">复制</button></div>
+<pre>在现有程序基础上加"成绩输入"功能（选 1 时触发）：
+1）依次让用户输入：学号、姓名、学期、课程名称、成绩类别(百分制/十级制/五级制)、成绩、备注、学分；
+2）把这 8 项作为一行，追加写入同目录的 score.csv；
+3）文件第一行写表头：studentID,name,Semester,coursename,gradetype,grade,note,credit；文件不存在就自动创建；
+4）百分制要求输入 0~100 的数字，输了文字要重新问；
+5）写完后提示"已记录"；
+6）只改"成绩输入"相关代码，别动菜单；加中文注释。</pre></div>
+        </div>
+        <div class="block"><h4>完成基线</h4>
+          <ul class="base">
+            <li><input type="checkbox"><span>选 1 依次输入，全程无报错</span></li>
+            <li><input type="checkbox"><span>打开 score.csv，第一行是 <code>studentID,name,Semester,coursename,gradetype,grade,note,credit</code>（8 列）</span></li>
+            <li><input type="checkbox"><span>录 2 条后共 3 行（1 表头 + 2 数据），内容对得上</span></li>
+            <li><input type="checkbox"><span>百分制成绩输 "优秀" 会被打回重填</span></li>
+            <li class="core"><input type="checkbox"><span><b>核心：</b>关掉程序重开，之前录的还在（永久化验证）</span></li>
+          </ul>
+        </div>
+        <div class="block"><h4>知识点拨</h4><p class="tip"><b>为什么：</b>CSV 就是用逗号隔开的表格，Excel 能直接打开。一行=一条成绩，表头=每列标题。数据写进文件而不是只存在内存，所以关掉程序也不丢——这就是"永久化"。学分是为步骤 4 的学校公式提前埋的数据。</p></div>
+        <div class="block"><div class="fix"><b>风险 + 兜底：</b>每录一条都覆盖旧数据 → 明确强调"用追加模式 <code>a</code>，不要用覆盖模式 <code>w</code>"。<b>不要用 Excel 打开后另存</b>——会把逗号分隔符和中文编码改坏，出现乱码行；要看数据就用选 2 查询。改坏菜单 → 让 AI"只改成绩输入部分，其他原样保留"。</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 步骤 3 -->
+  <section id="s3">
+    <div class="step">
+      <div class="step-top">
+        <div class="step-badge">3</div>
+        <div><h3>成绩查询</h3><div class="goal">把成绩读回来，格式化展示</div></div>
+        <span class="time">建议 10 分钟</span>
+      </div>
+      <div class="step-body">
+        <div class="block"><h4>本步目标</h4><p class="desc">读取并展示所有记录，第二次验证重启不丢数据。</p></div>
+        <div class="block"><h4>发给 AI 的提示词</h4>
+          <div class="prompt"><div class="bar2"><span>PROMPT · 复制到 AI 对话框</span><button class="copy">复制</button></div>
+<pre>加"成绩查询"功能（选 2 时触发）：
+1）读取 score.csv 的所有内容；
+2）用对齐的表格打印，例如：
+   学号        姓名      学期      课程名称      类别    成绩    备注    学分
+   20260001    张三      大一上    Python基础    百分制  85      无      3
+3）如果成绩是空的，打印"还没有记录，先输入成绩吧"；
+4）别动其他功能，加中文注释。</pre></div>
+        </div>
+        <div class="block"><h4>完成基线</h4>
+          <ul class="base">
+            <li><input type="checkbox"><span>选 2 能看到之前录的所有成绩</span></li>
+            <li><input type="checkbox"><span>列基本对齐、8 列内容都对（含学分）</span></li>
+            <li><input type="checkbox"><span>清空数据行后选 2，显示"还没有记录，先输入成绩吧"，不报错</span></li>
+            <li class="core"><input type="checkbox"><span><b>核心：</b>关掉重开再选 2，数据仍在（永久化验证第二次）</span></li>
+          </ul>
+        </div>
+        <div class="block"><h4>知识点拨</h4><p class="tip"><b>为什么：</b>读文件就是把笔记本从头翻一遍，一行一行看。这里第一次用到"循环"——不需要你会写循环，但要让 AI 解释"循环=重复做同一件事"。中文列对齐有个坑：一个汉字占 2 格、一个字母数字占 1 格，直接数字符数补空格一定会歪。</p></div>
+        <div class="block"><div class="fix"><b>风险 + 兜底：</b>中文列错位 → 让 AI"写个补空格工具，中文按 2 格、其他按 1 格计算宽度"。读出来乱码 → 让 AI"打开文件时加 <code>encoding='utf-8-sig'</code>"。</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 步骤 4 -->
+  <section id="s4">
+    <div class="step">
+      <div class="step-top">
+        <div class="step-badge">4</div>
+        <div><h3>绩点计算</h3><div class="goal">按规则换算、按学分加权、按总绩点排名</div></div>
+        <span class="time">建议 15 分钟</span>
+      </div>
+      <div class="step-body">
+        <div class="block"><h4>本步目标</h4><p class="desc">从流水成绩里算出每个人的总评。这是全项目最容易"算错但看着对"的一步，规则必须来自规则表。</p></div>
+        <div class="block"><h4>发给 AI 的提示词</h4>
+          <div class="prompt"><div class="bar2"><span>PROMPT · 复制到 AI 对话框</span><button class="copy">复制</button></div>
+<pre>加"绩点计算"功能（选 4 时触发）：
+0）先读同目录的 绩点计算表.docx，把成绩换算成绩点的规则列给我看，不要自己编；
+1）读取 score.csv，按"学号"分组，算每个人的总绩点、平均绩点和课程门数；
+   平均绩点按规则表的学校公式：∑(课程绩点×课程学分) ÷ ∑学分；
+   等级 P（通过）不计算绩点，跳过；
+2）按总绩点从高到低打印，例如：
+   2026001 张三  共5门课程  总绩点 15.0  平均绩点 5.0
+3）最后打印一句合计绩点；
+4）只加绩点计算功能，加中文注释。</pre></div>
+        </div>
+        <div class="block"><h4>完成基线</h4>
+          <ul class="base">
+            <li class="core"><input type="checkbox"><span><b>核心：</b>AI 列出的换算规则与《绩点计算表.docx》逐条一致（86→3.7、58→0、P 跳过）</span></li>
+            <li><input type="checkbox"><span>按学号分组，每人一行，含门数、总绩点、平均绩点</span></li>
+            <li class="core"><input type="checkbox"><span><b>核心：</b>平均绩点分母是"学分和"不是"门数"——拿 86 分 4 学分 + 92 分 2 学分手工验算一次</span></li>
+            <li><input type="checkbox"><span>结果按总绩点从高到低排列</span></li>
+            <li><input type="checkbox"><span>最后有"合计绩点"一行</span></li>
+            <li><input type="checkbox"><span>空成绩时提示"还没有记录"，不报错</span></li>
+          </ul>
+        </div>
+        <div class="block"><h4>知识点拨</h4><p class="tip"><b>为什么：</b>把成绩按学号分成几堆、每堆算总账，这就是"分组聚合"——伏笔：以后 Pandas 的 <code>groupby</code> 做的就是这件事。换算表有个隐藏陷阱：判断必须从高分段往低分段写，否则 86 分会被第一个"大于等于 60"的条件截走，统统变成 1.3。</p></div>
+        <div class="block"><div class="fix"><b>风险 + 兜底：</b>需求里出现看不懂的词（真实案例：曾出现"最后打印一句总花费"）→ <b>先回头问清楚含义，不许让 AI 猜</b>，确认后再写进提示词。算出来像简单平均 → 补一句"分母必须是学分和"。旧数据没有学分列 → 让 AI"缺学分按 1 学分兜底并明确提示，我随后重录"。</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 步骤 5 -->
+  <section id="s5">
+    <div class="step">
+      <div class="step-top">
+        <div class="step-badge">5</div>
+        <div><h3>删除与容错</h3><div class="goal">能按序号删记录，输错了程序不崩溃，输 0 能取消</div></div>
+        <span class="time">建议 15 分钟</span>
+      </div>
+      <div class="step-body">
+        <div class="block"><h4>本步目标</h4><p class="desc">维护数据 + 给程序装"安全气囊"。</p></div>
+        <div class="block"><h4>发给 AI 的提示词</h4>
+          <div class="prompt"><div class="bar2"><span>PROMPT · 复制到 AI 对话框</span><button class="copy">复制</button></div>
+<pre>加两项改进：
+A. 成绩删除功能：先列出所有记录并编号，输入序号删除对应那一行，然后重写 csv；
+   输入 0 表示取消删除，直接回到菜单，不改动任何数据；
+B. 容错：所有需要输入数字的地方（选项、百分制成绩、删除序号），
+   如果用户输入了文字或超出范围，不要崩溃，
+   打印"输入无效，请重试"并让他重新输入。
+保持其他功能不变，加中文注释。</pre></div>
+        </div>
+        <div class="block"><h4>完成基线</h4>
+          <ul class="base">
+            <li><input type="checkbox"><span>能按序号删掉指定记录，score.csv 同步更新</span></li>
+            <li><input type="checkbox"><span>删完后选 2，确认删对了</span></li>
+            <li class="core"><input type="checkbox"><span><b>核心：</b>故意把百分制成绩输成 abc 或 150 → 提示"输入无效"，程序不闪退</span></li>
+            <li class="core"><input type="checkbox"><span><b>核心：</b>删除时输 0 → 显示"已取消删除"，记录一条不少</span></li>
+            <li><input type="checkbox"><span>故意输入不存在的序号 → 有友好提示</span></li>
+          </ul>
+        </div>
+        <div class="block"><h4>知识点拨</h4><p class="tip"><b>为什么：</b>异常处理就是给程序装安全气囊。这里再前置一个真实风险：<b>删除不可逆，删错就没了</b>。所以专门加了"输 0 取消"这个后悔药。真实项目要先备份，这里先体会一次"删错"的代价，比讲十遍道理有效。</p></div>
+        <div class="block"><div class="fix"><b>风险 + 兜底：</b>删完表头也没了 → 让 AI"重写时保留第一行表头"。删除后程序直接退出 → 让 AI"删除后回到菜单"。删错了可用老师留的备份 CSV 恢复。</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 步骤 6 -->
+  <section id="s6">
+    <div class="step">
+      <div class="step-top">
+        <div class="step-badge">6</div>
+        <div><h3>打磨与交付</h3><div class="goal">从"能跑"到"能交给别人用"</div></div>
+        <span class="time">建议 10 分钟</span>
+      </div>
+      <div class="step-body">
+        <div class="block"><h4>本步目标</h4><p class="desc">菜单循环、函数归位、写说明书。全程最容易翻车的一步，教师重点巡场。</p></div>
+        <div class="block"><h4>发给 AI 的提示词</h4>
+          <div class="prompt"><div class="bar2"><span>PROMPT · 复制到 AI 对话框</span><button class="copy">复制</button></div>
+<pre>最后打磨：
+1）把菜单包成循环，选 5"退出"才结束，其他操作完回到菜单；
+2）把成绩换算函数放到文件顶部，只定义一次，不要每轮循环重复定义；
+3）写一个 README.md，用大白话说明：程序干嘛的、怎么运行、
+   功能有哪些、绩点规则从哪来、数据存在哪；
+4）关键代码加中文注释。</pre></div>
+        </div>
+        <div class="block"><h4>完成基线</h4>
+          <ul class="base">
+            <li><input type="checkbox"><span>一次运行里能连续做多件事（录→查→算→删），不用反复重启</span></li>
+            <li><input type="checkbox"><span>选 5 才真正退出</span></li>
+            <li><input type="checkbox"><span>README.md 存在，新人照着能跑起来</span></li>
+            <li><input type="checkbox"><span>换算函数在文件顶部，不是写在循环里面</span></li>
+            <li class="core"><input type="checkbox"><span><b>终验：</b>完整走一遍增、查、算、删、退出，全程无报错</span></li>
+          </ul>
+        </div>
+        <div class="block"><h4>知识点拨</h4><p class="tip"><b>为什么：</b>循环=让程序自己一遍遍转，你只管点菜。函数放在循环外，是因为"定义工具"只需做一次，就像菜刀买一把就够了，不用每炒一道菜重新买。README 是写给"下周的你"和"没上过课的同学"看的说明书。</p></div>
+        <div class="block"><div class="fix"><b>风险 + 兜底：</b>包成循环后反而报错或卡死 → 让 AI"一步步改，每改一处就运行确认没坏，再改下一处"。函数移动后出错 → 让 AI"只搬运函数定义，调用处一个字不改"。</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 结课验收 -->
+  <section id="final">
+    <div class="sec-head"><span class="sec-num">07 / 验收</span><h2>结课总验收</h2></div>
+    <p class="leadin">教师逐项打勾。评分不评代码写得好不好，只评基线是否达成、口头讲解是否说清。</p>
+    <table class="tbl">
+      <thead><tr><th style="width:72%">验收项</th><th>对应步骤</th></tr></thead>
+      <tbody>
+        <tr><td>增、查、算、删四项功能齐全</td><td><span class="tag">2–5</span></td></tr>
+        <tr><td>CSV 持久化：重启两次数据仍在</td><td><span class="tag">2、3</span></td></tr>
+        <tr><td>绩点换算规则与规则表逐条一致，无编造</td><td><span class="tag">0、4</span></td></tr>
+        <tr><td>学分加权正确、降序排列、有合计绩点</td><td><span class="tag">4</span></td></tr>
+        <tr><td>异常输入不崩溃，删除输 0 可取消</td><td><span class="tag">5</span></td></tr>
+        <tr><td>菜单循环、函数归位、README</td><td><span class="tag">6</span></td></tr>
+        <tr><td><b>学生能用大白话讲清每个功能在干什么（口头验收，不看代码）</b></td><td><span class="tag">全程</span></td></tr>
+      </tbody>
+    </table>
+    <p class="desc" style="margin-top:16px"><b>交付物：</b><code>main.py</code> + <code>score.csv</code> + <code>README.md</code> 三个文件，外加作为规则来源的 <code>绩点计算表.docx</code>。</p>
+  </section>
+
+  <!-- 拓展 -->
+  <section id="extra">
+    <div class="sec-head"><span class="sec-num">08 / 拓展</span><h2>选做挑战</h2></div>
+    <p class="leadin">继续用 Vibe Coding 提需求、验结果，不必理解背后的库。第 1 项是数据库"范式化"的入门，为后续 Pandas 课件铺垫。</p>
+    <div class="challenge">
+      <div><b>课程分离版</b>把课程名称、学期、成绩类别、学分抽到 course1.csv，用 courseID 关联；原程序和原数据不许动，新程序存 main1.py。菜单再加课程输入、删除、显示，并把旧数据迁移过去。</div>
+      <div><b>按学期筛选</b>让 AI 加"只看某一学期"，输入"大一上"就筛出该学期成绩和绩点。</div>
+      <div><b>绩点可视化</b>让 AI 画一张每人的总绩点条形图，看看谁排第一。</div>
+    </div>
+  </section>
+
+  <!-- 教师建议 -->
+  <section id="teacher">
+    <div class="sec-head"><span class="sec-num">09 / 实施</span><h2>使用建议</h2></div>
+    <div class="panel">
+      <ol class="tips-list">
+        <li><b>节奏：</b>2 课时按"步骤 0–1（20 分钟）→ 步骤 2–3（25 分钟）→ 步骤 4（15 分钟）→ 步骤 5–6（20 分钟）"切分。未完成步骤作课后作业，<b>下次课上课前先验收，没过不许往下走</b>。</li>
+        <li><b>分组：</b>2 人一组，一人"提需求"、一人"验收基线"，每步轮换。同时练表达和判断。</li>
+        <li><b>红线：</b>禁止学生手敲代码，必须自己复制提示词、自己运行、自己勾基线；<b>步骤 4 的换算规则必须由学生亲手从规则表读出并核对</b>，教师只在基线卡住时介入，不替学生发提示词。</li>
+      </ol>
+    </div>
+  </section>
+
+</main>
+
+<footer><div class="wrap"><b>成绩绩点计算 · Vibe Coding 实践任务卡</b>　|　勾选项自动保存在本机浏览器，刷新不丢失　|　可直接打印（Ctrl+P）</div></footer>
+
+<script>
+(function(){
+  var KEY='vibe_gpa_taskcard_v1';
+  var boxes=Array.prototype.slice.call(document.querySelectorAll('.base li input[type=checkbox]'));
+  var fill=document.getElementById('fill'), pct=document.getElementById('pct');
+
+  function load(){
+    try{
+      var data=JSON.parse(localStorage.getItem(KEY)||'[]');
+      boxes.forEach(function(b,i){ if(data[i]){ b.checked=true; b.parentNode.classList.add('done'); } });
+    }catch(e){}
+    update();
+  }
+  function save(){
+    localStorage.setItem(KEY,JSON.stringify(boxes.map(function(b){return b.checked;})));
+  }
+  function update(){
+    var n=boxes.filter(function(b){return b.checked;}).length;
+    var total=boxes.length, p=total?Math.round(n/total*100):0;
+    fill.style.width=p+'%'; pct.textContent=p+'%';
+  }
+  boxes.forEach(function(b){
+    b.addEventListener('change',function(){
+      b.parentNode.classList.toggle('done',b.checked);
+      save(); update();
+    });
+  });
+  document.getElementById('reset').addEventListener('click',function(){
+    boxes.forEach(function(b){ b.checked=false; b.parentNode.classList.remove('done'); });
+    save(); update();
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.copy'),function(btn){
+    btn.addEventListener('click',function(){
+      var pre=btn.closest('.prompt').querySelector('pre');
+      var text=pre.textContent;
+      function done(){ btn.textContent='已复制'; btn.classList.add('done'); setTimeout(function(){btn.textContent='复制';btn.classList.remove('done');},1600); }
+      if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(done,done); }
+      else{ var ta=document.createElement('textarea'); ta.value=text; document.body.appendChild(ta); ta.select(); try{document.execCommand('copy');}catch(e){} document.body.removeChild(ta); done(); }
+    });
+  });
+  load();
+})();
+</script>
+</body>
+</html>
