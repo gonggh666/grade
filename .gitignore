@@ -1,0 +1,6 @@
+# Python 编译缓存，运行程序时自动生成，不需要进版本库
+__pycache__/
+*.pyc
+
+# WorkBuddy 工具的项目数据（工作日志、配置），不是项目交付物
+.workbuddy/
