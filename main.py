@@ -2,8 +2,13 @@
 import csv
 import os
 
+
+
+
+
 # 补空格到指定宽度：中文算 2 格，英文数字算 1 格，这样列能对齐
 def pad(s, n):
+    
     w = 0
     for c in s:
         if "\u4e00" <= c <= "\u9fff":
